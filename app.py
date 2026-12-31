@@ -52,8 +52,7 @@ st.markdown("""
 
 /* Metric numbers */
 [data-testid="stMetricValue"] {
-    color: #172b4d !important;
-    font-size: 30px !important;
+    color: #000000 !important;
     font-weight: 700 !important;
 }
 
