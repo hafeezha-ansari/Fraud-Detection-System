@@ -26,54 +26,25 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # CUSTOM CSS
 # =========================================================
 
-
 st.markdown("""
 <style>
-
-/* Main page background */
-.stApp {
+.main {
     background-color: #f7f9fc;
 }
 
-/* Metric boxes */
 [data-testid="stMetric"] {
-    background-color: #ffffff;
-    border: 1px solid #dce3ed;
-    padding: 20px;
+    background-color: white;
+    border: 1px solid #e6eaf0;
+    padding: 18px;
     border-radius: 12px;
 }
 
-/* Metric labels */
-[data-testid="stMetricLabel"] p {
-    color: #475569 !important;
-    font-size: 15px !important;
-    font-weight: 600 !important;
-}
-
-/* Metric numbers */
-[data-testid="stMetricValue"] {
-    color: #000000 !important;
-    font-weight: 700 !important;
-}
-
-/* Metric delta text */
-[data-testid="stMetricDelta"] {
-    color: #334155 !important;
-}
-
-/* Headings */
 h1, h2, h3 {
-    color: #172b4d !important;
-}
-
-/* General text */
-.stMarkdown p {
-    color: #334155;
+    color: #172b4d;
 }
 
 </style>
 """, unsafe_allow_html=True)
-
 
 
 # =========================================================
