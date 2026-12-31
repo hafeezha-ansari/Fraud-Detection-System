@@ -189,12 +189,14 @@ if page == "Dashboard":
 
     st.divider()
 
-    # Charts
+
+    # ==========================================
+    # CHARTS
+    # ==========================================
 
     left, right = st.columns(2)
 
     with left:
-
         st.subheader("Transaction Classification")
 
         classification = pd.DataFrame({
@@ -215,41 +217,40 @@ if page == "Dashboard":
         )
 
     with right:
-
         st.subheader("Transaction Amount Distribution")
 
-       
-if "TransactionAmount" in results.columns:
+        if "TransactionAmount" in results.columns:
 
-    amount_data = pd.to_numeric(
-        results["TransactionAmount"],
-        errors="coerce"
-    ).dropna()
+            amount_data = pd.to_numeric(
+                results["TransactionAmount"],
+                errors="coerce"
+            ).dropna()
 
-    if not amount_data.empty:
+            if not amount_data.empty:
 
-        counts, bin_edges = np.histogram(
-            amount_data,
-            bins=10
-        )
+                counts, bin_edges = np.histogram(
+                    amount_data,
+                    bins=10
+                )
 
-        histogram_data = pd.DataFrame({
-            "Amount Range": [
-                f"{bin_edges[i]:.0f} - {bin_edges[i+1]:.0f}"
-                for i in range(len(counts))
-            ],
-            "Number of Transactions": counts
-        })
+                histogram_data = pd.DataFrame({
+                    "Amount Range": [
+                        f"{bin_edges[i]:.0f} - {bin_edges[i+1]:.0f}"
+                        for i in range(len(counts))
+                    ],
+                    "Number of Transactions": counts
+                })
 
-        st.bar_chart(
-            histogram_data.set_index("Amount Range")
-        )
+                st.bar_chart(
+                    histogram_data.set_index("Amount Range")
+                )
 
-    else:
-        st.warning("No valid transaction amounts available.")
+            else:
+                st.warning("No valid transaction amounts available.")
 
-else:
-    st.warning("TransactionAmount column not found.")
+        else:
+            st.warning("TransactionAmount column not found.")
+
 
 
         else:
