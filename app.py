@@ -39,6 +39,21 @@ st.markdown("""
     border-radius: 12px;
 }
 
+/* Make dashboard metric numbers visible */
+[data-testid="stMetricValue"],
+[data-testid="stMetricValue"] div {
+    color: #000000 !important;
+    font-weight: 800 !important;
+    opacity: 1 !important;
+}
+
+/* Make metric labels visible */
+[data-testid="stMetricLabel"],
+[data-testid="stMetricLabel"] p {
+    color: #000000 !important;
+    opacity: 1 !important;
+}
+
 h1, h2, h3 {
     color: #172b4d;
 }
