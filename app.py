@@ -218,20 +218,39 @@ if page == "Dashboard":
 
         st.subheader("Transaction Amount Distribution")
 
-        if "TransactionAmount" in results.columns:
+       
+if "TransactionAmount" in results.columns:
 
-            amount_data = results[
-                "TransactionAmount"
-            ].dropna()
+    amount_data = pd.to_numeric(
+        results["TransactionAmount"],
+        errors="coerce"
+    ).dropna()
 
-            st.histogram if False else None
+    if not amount_data.empty:
 
-            histogram_data = pd.cut(
-                amount_data,
-                bins=10
-            ).value_counts().sort_index()
+        counts, bin_edges = np.histogram(
+            amount_data,
+            bins=10
+        )
 
-            st.bar_chart(histogram_data)
+        histogram_data = pd.DataFrame({
+            "Amount Range": [
+                f"{bin_edges[i]:.0f} - {bin_edges[i+1]:.0f}"
+                for i in range(len(counts))
+            ],
+            "Number of Transactions": counts
+        })
+
+        st.bar_chart(
+            histogram_data.set_index("Amount Range")
+        )
+
+    else:
+        st.warning("No valid transaction amounts available.")
+
+else:
+    st.warning("TransactionAmount column not found.")
+
 
         else:
             st.warning(
