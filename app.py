@@ -29,18 +29,25 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 st.markdown("""
 <style>
 
-/* Make metric numbers visible */
+/* Make metric numbers clearly visible */
 [data-testid="stMetricValue"],
 [data-testid="stMetricValue"] div {
-    color: #000000 !important;
+    color: #FFFFFF !important;
     font-weight: 800 !important;
     opacity: 1 !important;
 }
 
-/* Make metric labels visible */
+/* Make metric labels clearly visible */
 [data-testid="stMetricLabel"],
 [data-testid="stMetricLabel"] p {
-    color: #000000 !important;
+    color: #E0E0E0 !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
+}
+
+/* Make metric descriptions visible */
+[data-testid="stMetricDelta"] {
+    color: #FFFFFF !important;
     opacity: 1 !important;
 }
 
