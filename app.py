@@ -10,7 +10,7 @@ from sklearn.metrics import pairwise_distances
 
 
 # =========================================================
-# PAGE CONFIGURATION
+# 1. PAGE CONFIGURATION
 # =========================================================
 
 st.set_page_config(
@@ -23,23 +23,13 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 # =========================================================
-# CUSTOM CSS
+# 2. CSS - ONLY DARKEN METRIC NUMBERS AND LABELS
 # =========================================================
 
 st.markdown("""
 <style>
-.main {
-    background-color: #f7f9fc;
-}
 
-[data-testid="stMetric"] {
-    background-color: white;
-    border: 1px solid #e6eaf0;
-    padding: 18px;
-    border-radius: 12px;
-}
-
-/* Make dashboard metric numbers visible */
+/* Make metric numbers visible */
 [data-testid="stMetricValue"],
 [data-testid="stMetricValue"] div {
     color: #000000 !important;
@@ -54,16 +44,12 @@ st.markdown("""
     opacity: 1 !important;
 }
 
-h1, h2, h3 {
-    color: #172b4d;
-}
-
 </style>
 """, unsafe_allow_html=True)
 
 
 # =========================================================
-# LOAD PROJECT FILES
+# 3. LOAD PROJECT FILES
 # =========================================================
 
 @st.cache_resource
@@ -101,9 +87,9 @@ def load_project():
         os.path.join(BASE_DIR, "dbscan_settings.pkl")
     )
 
-    # Load transaction results if available
     results_path = os.path.join(
-        BASE_DIR, "fraud_detection_results.csv"
+        BASE_DIR,
+        "fraud_detection_results.csv"
     )
 
     if os.path.exists(results_path):
@@ -123,10 +109,6 @@ def load_project():
         results
     )
 
-
-# =========================================================
-# CHECK AND LOAD FILES
-# =========================================================
 
 try:
 
@@ -150,14 +132,14 @@ except Exception as e:
 
     st.info(
         "Please check that all required model files "
-        "are uploaded to the GitHub repository."
+        "are uploaded to your GitHub repository."
     )
 
     st.stop()
 
 
 # =========================================================
-# FEATURE INFORMATION
+# 4. FEATURE INFORMATION
 # =========================================================
 
 numerical_features = metadata["numerical_features"]
@@ -168,25 +150,21 @@ category_values = metadata["category_values"]
 
 feature_columns = list(feature_columns)
 
-# Check feature consistency
 if feature_columns != metadata["feature_columns"]:
 
-    st.error(
-        "Feature order mismatch between the saved "
-        "feature columns and model metadata."
-    )
+    st.error("Feature order mismatch detected.")
 
     st.stop()
 
 if len(feature_columns) != 63:
 
     st.warning(
-        f"Expected 63 features, but found {len(feature_columns)}."
+        f"Expected 63 features but found {len(feature_columns)}."
     )
 
 
 # =========================================================
-# DBSCAN SETTINGS
+# 5. DBSCAN PARAMETERS
 # =========================================================
 
 if isinstance(dbscan_settings, dict):
@@ -202,11 +180,12 @@ if isinstance(dbscan_settings, dict):
 else:
 
     DBSCAN_EPS = 3.0
+
     DBSCAN_MIN_SAMPLES = 5
 
 
 # =========================================================
-# SESSION STATE
+# 6. SESSION STATE
 # =========================================================
 
 if "prediction_history" not in st.session_state:
@@ -215,14 +194,10 @@ if "prediction_history" not in st.session_state:
 
 
 # =========================================================
-# HELPER FUNCTIONS
+# 7. HELPER FUNCTIONS
 # =========================================================
 
 def make_feature_row(input_data):
-    """
-    Convert transaction details into the exact
-    63-feature format used during model training.
-    """
 
     new_data = pd.DataFrame(
         0,
@@ -236,19 +211,13 @@ def make_feature_row(input_data):
         if column not in input_data:
 
             raise ValueError(
-                f"Missing numerical feature: {column}"
+                f"Missing feature: {column}"
             )
 
         new_data.loc[0, column] = input_data[column]
 
     # Categorical features
     for column in categorical_features:
-
-        if column not in input_data:
-
-            raise ValueError(
-                f"Missing categorical feature: {column}"
-            )
 
         selected_value = input_data[column]
 
@@ -257,8 +226,7 @@ def make_feature_row(input_data):
         if selected_value not in allowed_values:
 
             raise ValueError(
-                f"Unknown value '{selected_value}' "
-                f"for {column}."
+                f"Unknown value {selected_value} for {column}"
             )
 
         encoded_column = f"{column}_{selected_value}"
@@ -266,27 +234,15 @@ def make_feature_row(input_data):
         if encoded_column not in new_data.columns:
 
             raise ValueError(
-                f"Encoded feature not found: {encoded_column}"
+                f"Missing encoded column: {encoded_column}"
             )
 
         new_data.loc[0, encoded_column] = 1
 
-    # Ensure correct order and numeric data types
-    new_data = new_data[feature_columns].astype(float)
-
-    return new_data
+    return new_data[feature_columns].astype(float)
 
 
 def predict_dbscan_anomaly(new_data):
-    """
-    DBSCAN does not have a native predict() method.
-
-    This function compares the new transaction with
-    the saved DBSCAN core samples.
-
-    It uses the nearest core sample and the saved
-    epsilon value to estimate the DBSCAN result.
-    """
 
     scaled_data = new_data.copy()
 
@@ -294,18 +250,18 @@ def predict_dbscan_anomaly(new_data):
         scaled_data[numerical_features]
     )
 
-    scaled_array = scaled_data.to_numpy()
-
     if len(core_samples) == 0:
 
         return -1, None
 
     distances = pairwise_distances(
-        scaled_array,
+        scaled_data.to_numpy(),
         np.asarray(core_samples)
     )
 
-    nearest_index = int(np.argmin(distances[0]))
+    nearest_index = int(
+        np.argmin(distances[0])
+    )
 
     nearest_distance = float(
         distances[0][nearest_index]
@@ -326,7 +282,10 @@ def predict_dbscan_anomaly(new_data):
 
 def get_combined_result(isolation_result, dbscan_result):
 
-    if isolation_result == "Anomaly" and dbscan_result == "Anomaly":
+    if (
+        isolation_result == "Anomaly"
+        and dbscan_result == "Anomaly"
+    ):
 
         return "High Priority"
 
@@ -342,11 +301,21 @@ def get_combined_result(isolation_result, dbscan_result):
         return "Normal"
 
 
+def get_result_count(column, value):
+
+    if column not in results.columns:
+        return 0
+
+    return int(
+        (results[column] == value).sum()
+    )
+
+
 # =========================================================
-# SIDEBAR NAVIGATION
+# 8. SIDEBAR NAVIGATION
 # =========================================================
 
-st.sidebar.title("🔍 Fraud Detection")
+st.sidebar.title("🔍 Fraud Detection System")
 
 st.sidebar.caption(
     "Machine Learning Based Anomaly Detection"
@@ -360,6 +329,7 @@ page = st.sidebar.radio(
         "Isolation Forest",
         "DBSCAN",
         "Combined Analysis",
+        "Model Information & Evaluation",
         "Transaction History"
     ]
 )
@@ -373,7 +343,7 @@ st.sidebar.info(
 
 
 # =========================================================
-# DASHBOARD
+# 9. DASHBOARD
 # =========================================================
 
 if page == "Dashboard":
@@ -387,44 +357,24 @@ if page == "Dashboard":
 
     if results.empty:
 
-        st.warning(
-            "The transaction results CSV was not found "
-            "or contains no data."
-        )
+        st.warning("Transaction results are unavailable.")
 
         st.stop()
 
-    # Get classification counts safely
-    if "Combined_Result" in results.columns:
+    normal_count = get_result_count(
+        "Combined_Result", "Normal"
+    )
 
-        result_counts = (
-            results["Combined_Result"]
-            .value_counts()
-        )
+    review_count = get_result_count(
+        "Combined_Result", "Review"
+    )
 
-        normal_count = int(
-            result_counts.get("Normal", 0)
-        )
-
-        review_count = int(
-            result_counts.get("Review", 0)
-        )
-
-        priority_count = int(
-            result_counts.get("High Priority", 0)
-        )
-
-    else:
-
-        normal_count = 0
-        review_count = 0
-        priority_count = 0
+    priority_count = get_result_count(
+        "Combined_Result", "High Priority"
+    )
 
     total_transactions = len(results)
 
-    anomaly_count = review_count + priority_count
-
-    # Metrics
     col1, col2, col3, col4 = st.columns(4)
 
     col1.metric(
@@ -449,7 +399,6 @@ if page == "Dashboard":
 
     st.divider()
 
-    # Charts
     left, right = st.columns(2)
 
     with left:
@@ -457,6 +406,7 @@ if page == "Dashboard":
         st.subheader("Transaction Classification")
 
         classification = pd.DataFrame({
+
             "Category": [
                 "Normal",
                 "Review",
@@ -468,6 +418,7 @@ if page == "Dashboard":
                 review_count,
                 priority_count
             ]
+
         })
 
         st.bar_chart(
@@ -521,7 +472,6 @@ if page == "Dashboard":
 
     st.divider()
 
-    # Recent transactions
     st.subheader("Recent Transactions")
 
     safe_columns = [
@@ -532,9 +482,8 @@ if page == "Dashboard":
     ]
 
     available_columns = [
-        column
-        for column in safe_columns
-        if column in results.columns
+        col for col in safe_columns
+        if col in results.columns
     ]
 
     if available_columns:
@@ -547,13 +496,11 @@ if page == "Dashboard":
 
     else:
 
-        st.info(
-            "No suitable transaction columns are available."
-        )
+        st.info("Transaction details are unavailable.")
 
 
 # =========================================================
-# DETECT TRANSACTION
+# 10. DETECT TRANSACTION
 # =========================================================
 
 elif page == "Detect Transaction":
@@ -561,13 +508,12 @@ elif page == "Detect Transaction":
     st.title("Detect a Transaction")
 
     st.write(
-        "Enter transaction information below to check "
-        "whether it appears unusual."
+        "Enter transaction details to analyse whether "
+        "the transaction contains unusual patterns."
     )
 
     st.info(
-        "This is a demonstration tool. An anomaly is not "
-        "proof of fraud."
+        "An anomaly is not automatically confirmed fraud."
     )
 
     with st.form("transaction_form"):
@@ -707,48 +653,34 @@ elif page == "Detect Transaction":
 
             new_data = make_feature_row(input_data)
 
-            # -----------------------------------------
-            # ISOLATION FOREST PREDICTION
-            # -----------------------------------------
-
+            # Isolation Forest
             isolation_prediction = isolation_model.predict(
                 new_data
             )[0]
 
-            if isolation_prediction == -1:
+            isolation_result = (
+                "Anomaly"
+                if isolation_prediction == -1
+                else "Normal"
+            )
 
-                isolation_result = "Anomaly"
-
-            else:
-
-                isolation_result = "Normal"
-
-            # -----------------------------------------
-            # DBSCAN PREDICTION
-            # -----------------------------------------
-
+            # DBSCAN
             dbscan_prediction, nearest_distance = (
                 predict_dbscan_anomaly(new_data)
             )
 
-            if dbscan_prediction == -1:
+            dbscan_result = (
+                "Anomaly"
+                if dbscan_prediction == -1
+                else "Normal"
+            )
 
-                dbscan_result = "Anomaly"
-
-            else:
-
-                dbscan_result = "Normal"
-
-            # -----------------------------------------
-            # COMBINED RESULT
-            # -----------------------------------------
-
+            # Combined result
             combined_result = get_combined_result(
                 isolation_result,
                 dbscan_result
             )
 
-            # Display results
             st.divider()
 
             st.subheader("Analysis Results")
@@ -776,7 +708,7 @@ elif page == "Detect Transaction":
 
                 st.error(
                     "Both models identified this transaction "
-                    "as an anomaly. It should receive priority review."
+                    "as an anomaly. Priority review is recommended."
                 )
 
             elif combined_result == "Review":
@@ -793,19 +725,18 @@ elif page == "Detect Transaction":
                     "as normal."
                 )
 
-            st.caption(
-                "These are model-based anomaly indicators, "
-                "not confirmed fraud findings."
-            )
-
             if nearest_distance is not None:
 
                 st.write(
-                    f"Distance to nearest DBSCAN core sample: "
+                    "Distance to nearest DBSCAN core sample:",
                     f"{nearest_distance:.4f}"
                 )
 
-            # Save prediction in session history
+            st.caption(
+                "Model predictions are anomaly indicators, "
+                "not confirmed fraud findings."
+            )
+
             history_record = {
 
                 "TransactionAmount": transaction_amount,
@@ -832,15 +763,13 @@ elif page == "Detect Transaction":
 
         except Exception as e:
 
-            st.error(
-                "Unable to analyze this transaction."
-            )
+            st.error("Unable to analyse the transaction.")
 
             st.write("Error details:", str(e))
 
 
 # =========================================================
-# ISOLATION FOREST PAGE
+# 11. ISOLATION FOREST
 # =========================================================
 
 elif page == "Isolation Forest":
@@ -853,16 +782,19 @@ elif page == "Isolation Forest":
         "the general data pattern."
     )
 
-    if "IsolationForest_Result" in results.columns:
+    if "IsolationForest_Result" not in results.columns:
 
-        counts = (
-            results["IsolationForest_Result"]
-            .value_counts()
+        st.warning("Isolation Forest results are unavailable.")
+
+    else:
+
+        normal = get_result_count(
+            "IsolationForest_Result", "Normal"
         )
 
-        normal = int(counts.get("Normal", 0))
-
-        anomaly = int(counts.get("Anomaly", 0))
+        anomaly = get_result_count(
+            "IsolationForest_Result", "Anomaly"
+        )
 
         col1, col2, col3 = st.columns(3)
 
@@ -881,6 +813,8 @@ elif page == "Isolation Forest":
             f"{anomaly:,}"
         )
 
+        st.subheader("Isolation Forest Classification")
+
         chart_data = pd.DataFrame({
 
             "Result": ["Normal", "Anomaly"],
@@ -889,8 +823,6 @@ elif page == "Isolation Forest":
 
         })
 
-        st.subheader("Isolation Forest Classification")
-
         st.bar_chart(
             chart_data.set_index("Result")
         )
@@ -898,14 +830,13 @@ elif page == "Isolation Forest":
         st.subheader("Transaction Results")
 
         display_columns = [
-            column
-            for column in [
+            col for col in [
                 "TransactionAmount",
                 "TransactionType",
                 "Location",
                 "IsolationForest_Result"
             ]
-            if column in results.columns
+            if col in results.columns
         ]
 
         st.dataframe(
@@ -914,16 +845,9 @@ elif page == "Isolation Forest":
             hide_index=True
         )
 
-    else:
-
-        st.warning(
-            "IsolationForest_Result column not found "
-            "in the results CSV."
-        )
-
 
 # =========================================================
-# DBSCAN PAGE
+# 12. DBSCAN
 # =========================================================
 
 elif page == "DBSCAN":
@@ -931,25 +855,28 @@ elif page == "DBSCAN":
     st.title("DBSCAN Analysis")
 
     st.write(
-        "DBSCAN groups nearby observations and identifies "
-        "points that do not belong to a dense cluster."
+        "DBSCAN identifies dense groups of transactions "
+        "and observations that do not belong to those groups."
     )
 
     st.info(
-        f"DBSCAN parameters: eps = {DBSCAN_EPS}, "
+        f"Parameters: eps = {DBSCAN_EPS}, "
         f"min_samples = {DBSCAN_MIN_SAMPLES}"
     )
 
-    if "DBSCAN_Result" in results.columns:
+    if "DBSCAN_Result" not in results.columns:
 
-        counts = (
-            results["DBSCAN_Result"]
-            .value_counts()
+        st.warning("DBSCAN results are unavailable.")
+
+    else:
+
+        normal = get_result_count(
+            "DBSCAN_Result", "Normal"
         )
 
-        normal = int(counts.get("Normal", 0))
-
-        anomaly = int(counts.get("Anomaly", 0))
+        anomaly = get_result_count(
+            "DBSCAN_Result", "Anomaly"
+        )
 
         col1, col2, col3 = st.columns(3)
 
@@ -968,6 +895,8 @@ elif page == "DBSCAN":
             f"{anomaly:,}"
         )
 
+        st.subheader("DBSCAN Classification")
+
         chart_data = pd.DataFrame({
 
             "Result": ["Normal", "Anomaly"],
@@ -976,8 +905,6 @@ elif page == "DBSCAN":
 
         })
 
-        st.subheader("DBSCAN Classification")
-
         st.bar_chart(
             chart_data.set_index("Result")
         )
@@ -985,14 +912,13 @@ elif page == "DBSCAN":
         st.subheader("Transaction Results")
 
         display_columns = [
-            column
-            for column in [
+            col for col in [
                 "TransactionAmount",
                 "TransactionType",
                 "Location",
                 "DBSCAN_Result"
             ]
-            if column in results.columns
+            if col in results.columns
         ]
 
         st.dataframe(
@@ -1001,16 +927,9 @@ elif page == "DBSCAN":
             hide_index=True
         )
 
-    else:
-
-        st.warning(
-            "DBSCAN_Result column not found "
-            "in the results CSV."
-        )
-
 
 # =========================================================
-# COMBINED ANALYSIS PAGE
+# 13. COMBINED ANALYSIS
 # =========================================================
 
 elif page == "Combined Analysis":
@@ -1018,43 +937,34 @@ elif page == "Combined Analysis":
     st.title("Combined Model Analysis")
 
     st.write(
-        "This section compares the outputs of "
-        "Isolation Forest and DBSCAN."
+        "Compare the results of Isolation Forest and DBSCAN."
     )
 
-    if "Combined_Result" in results.columns:
+    if "Combined_Result" not in results.columns:
 
-        counts = (
-            results["Combined_Result"]
-            .value_counts()
+        st.warning("Combined results are unavailable.")
+
+    else:
+
+        normal = get_result_count(
+            "Combined_Result", "Normal"
         )
 
-        normal = int(counts.get("Normal", 0))
-
-        review = int(counts.get("Review", 0))
-
-        priority = int(
-            counts.get("High Priority", 0)
+        review = get_result_count(
+            "Combined_Result", "Review"
         )
 
-        total = len(results)
+        priority = get_result_count(
+            "Combined_Result", "High Priority"
+        )
 
         col1, col2, col3 = st.columns(3)
 
-        col1.metric(
-            "Normal",
-            f"{normal:,}"
-        )
+        col1.metric("Normal", f"{normal:,}")
 
-        col2.metric(
-            "Review",
-            f"{review:,}"
-        )
+        col2.metric("Review", f"{review:,}")
 
-        col3.metric(
-            "High Priority",
-            f"{priority:,}"
-        )
+        col3.metric("High Priority", f"{priority:,}")
 
         st.subheader("Combined Classification")
 
@@ -1078,43 +988,548 @@ elif page == "Combined Analysis":
             chart_data.set_index("Category")
         )
 
-        if total > 0:
+        st.divider()
 
-            agreement = None
+        if (
+            "IsolationForest_Result" in results.columns
+            and "DBSCAN_Result" in results.columns
+            and len(results) > 0
+        ):
 
-            if (
-                "IsolationForest_Result" in results.columns
-                and "DBSCAN_Result" in results.columns
-            ):
+            agreement = (
+                results["IsolationForest_Result"]
+                == results["DBSCAN_Result"]
+            ).mean() * 100
 
-                agreement = (
-                    results["IsolationForest_Result"]
-                    == results["DBSCAN_Result"]
-                ).mean() * 100
-
-            if agreement is not None:
-
-                st.metric(
-                    "Model Agreement",
-                    f"{agreement:.2f}%"
-                )
+            st.metric(
+                "Model Agreement",
+                f"{agreement:.2f}%"
+            )
 
         st.caption(
-            "High Priority means both models flagged a transaction. "
-            "Review means one model flagged it. Neither category "
-            "represents confirmed fraud."
-        )
-
-    else:
-
-        st.warning(
-            "Combined_Result column not found "
-            "in the results CSV."
+            "Model agreement is not the same as actual accuracy."
         )
 
 
 # =========================================================
-# TRANSACTION HISTORY PAGE
+# 14. MODEL INFORMATION & EVALUATION
+# =========================================================
+
+elif page == "Model Information & Evaluation":
+
+    st.title("Model Information & Evaluation")
+
+    st.write(
+        "Explore the algorithms, model parameters, "
+        "prediction logic and evaluation results."
+    )
+
+    st.divider()
+
+    # PROJECT OVERVIEW
+
+    st.header("1. Project Overview")
+
+    st.write(
+        """
+        This project uses Unsupervised Machine Learning
+        to identify unusual patterns in financial transactions.
+
+        Two algorithms are used:
+
+        - Isolation Forest
+        - DBSCAN
+
+        Both algorithms independently analyse transactions.
+        Their predictions are then combined into review
+        priority categories.
+        """
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Dataset Transactions",
+        f"{len(results):,}"
+    )
+
+    col2.metric(
+        "Algorithms",
+        "2"
+    )
+
+    col3.metric(
+        "Input Features",
+        f"{len(feature_columns)}"
+    )
+
+    st.divider()
+
+    # ISOLATION FOREST INFORMATION
+
+    st.header("2. Isolation Forest")
+
+    st.write(
+        """
+        Isolation Forest is an unsupervised anomaly detection
+        algorithm.
+
+        It identifies unusual observations by isolating
+        data points that differ from the general data pattern.
+        """
+    )
+
+    isolation_parameters = pd.DataFrame({
+
+        "Parameter": [
+            "Algorithm",
+            "Number of Estimators",
+            "Contamination",
+            "Random State",
+            "Prediction -1",
+            "Prediction 1"
+        ],
+
+        "Value": [
+            "Isolation Forest",
+            "100",
+            "0.05 (5%)",
+            "42",
+            "Anomaly",
+            "Normal"
+        ]
+
+    })
+
+    st.subheader("Model Parameters")
+
+    st.dataframe(
+        isolation_parameters,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    if "IsolationForest_Result" in results.columns:
+
+        normal = get_result_count(
+            "IsolationForest_Result", "Normal"
+        )
+
+        anomaly = get_result_count(
+            "IsolationForest_Result", "Anomaly"
+        )
+
+        st.subheader("Isolation Forest Results")
+
+        col1, col2 = st.columns(2)
+
+        col1.metric("Normal Transactions", f"{normal:,}")
+
+        col2.metric("Anomalies Detected", f"{anomaly:,}")
+
+        st.bar_chart(
+            pd.DataFrame(
+                {"Transactions": [normal, anomaly]},
+                index=["Normal", "Anomaly"]
+            )
+        )
+
+    st.divider()
+
+    # DBSCAN INFORMATION
+
+    st.header("3. DBSCAN")
+
+    st.write(
+        """
+        DBSCAN stands for Density-Based Spatial Clustering
+        of Applications with Noise.
+
+        It groups nearby observations into clusters.
+        Transactions that do not belong to sufficiently
+        dense clusters are classified as noise.
+        """
+    )
+
+    dbscan_parameters = pd.DataFrame({
+
+        "Parameter": [
+            "Algorithm",
+            "Epsilon (eps)",
+            "Minimum Samples",
+            "Distance Metric",
+            "Prediction -1"
+        ],
+
+        "Value": [
+            "DBSCAN",
+            str(DBSCAN_EPS),
+            str(DBSCAN_MIN_SAMPLES),
+            "Euclidean",
+            "Noise / Anomaly"
+        ]
+
+    })
+
+    st.subheader("Model Parameters")
+
+    st.dataframe(
+        dbscan_parameters,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    if "DBSCAN_Result" in results.columns:
+
+        normal = get_result_count(
+            "DBSCAN_Result", "Normal"
+        )
+
+        anomaly = get_result_count(
+            "DBSCAN_Result", "Anomaly"
+        )
+
+        st.subheader("DBSCAN Results")
+
+        col1, col2 = st.columns(2)
+
+        col1.metric("Normal Transactions", f"{normal:,}")
+
+        col2.metric("Noise / Anomalies", f"{anomaly:,}")
+
+        st.bar_chart(
+            pd.DataFrame(
+                {"Transactions": [normal, anomaly]},
+                index=["Normal", "Anomaly"]
+            )
+        )
+
+    st.divider()
+
+    # COMBINED PREDICTION LOGIC
+
+    st.header("4. Combined Model Prediction")
+
+    st.write(
+        """
+        Both algorithms analyse the same transaction.
+        Their outputs are combined into three categories.
+        """
+    )
+
+    prediction_logic = pd.DataFrame({
+
+        "Isolation Forest": [
+            "Anomaly",
+            "Anomaly",
+            "Normal"
+        ],
+
+        "DBSCAN": [
+            "Anomaly",
+            "Normal",
+            "Normal"
+        ],
+
+        "Combined Prediction": [
+            "High Priority",
+            "Review",
+            "Normal"
+        ]
+
+    })
+
+    st.dataframe(
+        prediction_logic,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.markdown(
+        """
+        **High Priority:** Both models identify an anomaly.
+
+        **Review:** Only one model identifies an anomaly.
+
+        **Normal:** Both models classify the transaction as normal.
+        """
+    )
+
+    st.divider()
+
+    # OVERALL RESULTS
+
+    st.header("5. Overall Model Results")
+
+    if "Combined_Result" in results.columns:
+
+        normal = get_result_count(
+            "Combined_Result", "Normal"
+        )
+
+        review = get_result_count(
+            "Combined_Result", "Review"
+        )
+
+        priority = get_result_count(
+            "Combined_Result", "High Priority"
+        )
+
+        total = len(results)
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric("Normal", f"{normal:,}")
+
+        col2.metric("Review", f"{review:,}")
+
+        col3.metric("High Priority", f"{priority:,}")
+
+        combined_table = pd.DataFrame({
+
+            "Prediction Category": [
+                "Normal",
+                "Review",
+                "High Priority"
+            ],
+
+            "Transactions": [
+                normal,
+                review,
+                priority
+            ],
+
+            "Percentage": [
+                f"{normal / total * 100:.2f}%" if total else "0%",
+                f"{review / total * 100:.2f}%" if total else "0%",
+                f"{priority / total * 100:.2f}%" if total else "0%"
+            ]
+
+        })
+
+        st.dataframe(
+            combined_table,
+            use_container_width=True,
+            hide_index=True
+        )
+
+    st.divider()
+
+    # MODEL AGREEMENT
+
+    st.header("6. Model Agreement")
+
+    st.write(
+        """
+        Model agreement measures how often both algorithms
+        return the same normal/anomaly classification.
+
+        Agreement does not mean that the predictions are
+        correct compared with actual fraud outcomes.
+        """
+    )
+
+    if (
+        "IsolationForest_Result" in results.columns
+        and "DBSCAN_Result" in results.columns
+        and len(results) > 0
+    ):
+
+        agreement_count = (
+            results["IsolationForest_Result"]
+            == results["DBSCAN_Result"]
+        ).sum()
+
+        agreement_percentage = (
+            agreement_count / len(results)
+        ) * 100
+
+        col1, col2 = st.columns(2)
+
+        col1.metric(
+            "Model Agreement",
+            f"{agreement_percentage:.2f}%"
+        )
+
+        col2.metric(
+            "Matching Predictions",
+            f"{agreement_count:,}"
+        )
+
+        st.subheader("Model Comparison Matrix")
+
+        comparison_table = pd.crosstab(
+            results["IsolationForest_Result"],
+            results["DBSCAN_Result"],
+            rownames=["Isolation Forest"],
+            colnames=["DBSCAN"]
+        )
+
+        st.dataframe(
+            comparison_table,
+            use_container_width=True
+        )
+
+    st.divider()
+
+    # EVALUATION METRICS
+
+    st.header("7. Accuracy and Evaluation Metrics")
+
+    st.warning(
+        """
+        Actual accuracy cannot currently be calculated because
+        the dataset does not contain verified fraud labels
+        for comparison.
+        """
+    )
+
+    evaluation_table = pd.DataFrame({
+
+        "Evaluation Metric": [
+            "Accuracy",
+            "Precision",
+            "Recall",
+            "F1-Score",
+            "ROC-AUC"
+        ],
+
+        "Current Status": [
+            "Not available",
+            "Not available",
+            "Not available",
+            "Not available",
+            "Not available"
+        ],
+
+        "Reason": [
+            "No verified actual labels",
+            "No verified actual labels",
+            "No verified actual labels",
+            "No verified actual labels",
+            "No verified actual labels"
+        ]
+
+    })
+
+    st.dataframe(
+        evaluation_table,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.write(
+        """
+        These metrics require genuine labels showing which
+        transactions are fraudulent and which are legitimate.
+
+        Predicted results must be compared with those actual
+        labels to calculate the metrics.
+        """
+    )
+
+    st.divider()
+
+    # RANDOM FOREST
+
+    st.header("8. Recommended Additional Model")
+
+    st.subheader("Random Forest Classifier")
+
+    st.write(
+        """
+        Random Forest Classifier is a supervised machine
+        learning algorithm.
+
+        It learns from previously labelled examples and can
+        classify new transactions as fraudulent or legitimate.
+
+        Unlike the two current algorithms, it requires a
+        labelled dataset for training.
+        """
+    )
+
+    st.subheader("Why Random Forest?")
+
+    st.markdown(
+        """
+        - Suitable for supervised classification.
+        - Can learn from labelled transaction examples.
+        - Can identify patterns associated with fraud.
+        - Can be evaluated using standard classification metrics.
+        - Can be compared with other supervised models.
+        """
+    )
+
+    metric_explanation = pd.DataFrame({
+
+        "Metric": [
+            "Accuracy",
+            "Precision",
+            "Recall",
+            "F1-Score",
+            "ROC-AUC"
+        ],
+
+        "Meaning": [
+            "Overall proportion of correct predictions.",
+            "How many predicted fraud cases were actually fraud.",
+            "How many actual fraud cases were detected.",
+            "Balance between precision and recall.",
+            "How well the model separates the two classes."
+        ]
+
+    })
+
+    st.subheader("Random Forest Evaluation Metrics")
+
+    st.dataframe(
+        metric_explanation,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.info(
+        """
+        Random Forest is a recommendation for a future
+        supervised experiment. It is not trained or connected
+        to this website.
+
+        Its accuracy must be calculated using a labelled
+        test dataset. No accuracy percentage is claimed here.
+        """
+    )
+
+    st.divider()
+
+    # CONCLUSION
+
+    st.header("9. Project Conclusion")
+
+    st.write(
+        """
+        This project combines Isolation Forest and DBSCAN
+        to identify potentially unusual financial transactions.
+
+        Isolation Forest identifies observations that are
+        easier to isolate, while DBSCAN identifies observations
+        that do not belong to dense clusters.
+
+        Combining both outputs provides three review categories:
+        Normal, Review and High Priority.
+
+        These results help identify transactions for further
+        investigation. They do not independently confirm fraud.
+        """
+    )
+
+    st.success(
+        "Model Information and Evaluation completed."
+    )
+
+
+# =========================================================
+# 15. TRANSACTION HISTORY
 # =========================================================
 
 elif page == "Transaction History":
@@ -1122,8 +1537,7 @@ elif page == "Transaction History":
     st.title("Transaction History")
 
     st.write(
-        "This page displays transactions analyzed "
-        "during your current website session."
+        "View transactions analysed during your current session."
     )
 
     history = st.session_state.prediction_history
@@ -1133,7 +1547,7 @@ elif page == "Transaction History":
         history_df = pd.DataFrame(history)
 
         st.metric(
-            "Transactions Analyzed This Session",
+            "Transactions Analysed",
             len(history_df)
         )
 
@@ -1157,12 +1571,12 @@ elif page == "Transaction History":
     else:
 
         st.info(
-            "No transactions have been analyzed in this session yet."
+            "No transactions have been analysed in this session yet."
         )
 
 
 # =========================================================
-# FOOTER
+# 16. FOOTER
 # =========================================================
 
 st.divider()
@@ -1172,6 +1586,6 @@ st.caption(
 )
 
 st.caption(
-    "Educational prototype only. Model predictions identify "
-    "potential anomalies and should not be treated as confirmed fraud."
+    "Educational prototype. Model predictions identify "
+    "potential anomalies and do not confirm fraud."
 )
